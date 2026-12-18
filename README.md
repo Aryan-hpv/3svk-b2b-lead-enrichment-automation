@@ -133,3 +133,18 @@ Known limitations: DNS root extraction uses a limited common multi-label suffix 
 Create a new repository under your account (e.g. `3svk-week1-b2b-workflow`), upload the contents of this folder (not just the ZIP) and commit. Keep workflow.gs, README.md, Outreach_Pitch_Brief.csv and tests visible. Use a public repository with synthetic-only data if permitted or add the reviewer to a private repository. Recommended commit message: `feat: add quota-aware B2B lead enrichment and verification staging`.
 
 References: [Apps Script reference](https://developers.google.com/apps-script/reference), [Lock Service](https://developers.google.com/apps-script/reference/lock), [Quotas](https://developers.google.com/apps-script/guides/services/quotas), [GitHub docs](https://docs.github.com).
+
+
+## Live Project Demo
+
+(https://docs.google.com/spreadsheets/d/1yvYnBp_tgk0848FocsPOO75CgWtBDZPGgOGnLcwtO0w/edit?usp=sharing)
+
+The demo includes:
+- Automated lead processing
+- Interactive dashboard
+- Clean and review records
+- Execution logs
+- Project documentation
+
+**To test the workflow:** Select File → Make a copy, open the copied spreadsheet, and run the automation.
+
