@@ -4,6 +4,8 @@
  * Raw and master data are never overwritten by the pipeline.
  * Outputs are replaceable staging snapshots, not a CRM or certificate issuer.
  */
+
+
 const WF = Object.freeze({
   raw: 'Raw_Sample_Leads', master: 'Leads_Master', clean: 'Clean_Leads',
   review: 'Review_Needed', logs: 'Run_Logs', pitch: 'Outreach_Pitch_Brief',
@@ -421,3 +423,318 @@ function runLogicTests() {
   console.log('PASS: '+passed+' logic checks');
   return {passed};
 }
+function formatAllSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+
+  sheets.forEach(sheet => {
+    const rows = sheet.getLastRow();
+    const cols = sheet.getLastColumn();
+
+    if (rows === 0 || cols === 0) return;
+
+    // Automatically resize all used columns
+    sheet.autoResizeColumns(1, cols);
+
+    // Maintain readable minimum and maximum widths
+    for (let col = 1; col <= cols; col++) {
+      const width = sheet.getColumnWidth(col);
+      sheet.setColumnWidth(col, Math.min(Math.max(width + 20, 120), 400));
+    }
+
+    // Wrap long text
+    sheet.getRange(1, 1, rows, cols).setWrap(true);
+
+    // Adjust row heights
+    sheet.autoResizeRows(1, rows);
+
+    // Keep the header visible while scrolling
+    sheet.setFrozenRows(1);
+  });
+
+  ss.toast("All sheets formatted successfully!", "Completed", 5);
+}
+
+function createDashboard() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // Create or refresh the Dashboard tab
+  let sheet = ss.getSheetByName("Dashboard");
+
+  if (!sheet) {
+    sheet = ss.insertSheet("Dashboard", 0);
+  }
+
+  sheet.getCharts().forEach(chart => sheet.removeChart(chart));
+  sheet.getRange("A1:H36").breakApart().clear();
+
+  // Dashboard layout
+  sheet.setHiddenGridlines(true);
+  sheet.setColumnWidths(1, 8, 115);
+  sheet.setColumnWidth(1, 190);
+  sheet.setRowHeights(1, 36, 27);
+
+  sheet.getRange("A1:H36")
+    .setFontFamily("Arial")
+    .setBackground("#F1F5F9");
+
+  // Dashboard heading
+  sheet.getRange("A1:H2").merge()
+    .setValue("3SVK | B2B WORKFLOW DASHBOARD")
+    .setBackground("#17365D")
+    .setFontColor("#FFFFFF")
+    .setFontSize(20)
+    .setFontWeight("bold")
+    .setVerticalAlignment("middle")
+    .setHorizontalAlignment("center");
+
+  sheet.getRange("A3:H3").merge()
+    .setValue("Week 1 - Lead Enrichment & Verification Funnel")
+    .setHorizontalAlignment("center")
+    .setFontColor("#475569");
+
+  // KPI cards
+  const cards = [
+    {
+      label: "TOTAL LEADS",
+      header: "A5:B5",
+      value: "A6:B7",
+      formula: "=COUNTA(Raw_Sample_Leads!A2:A)",
+      color: "#2563EB"
+    },
+    {
+      label: "CLEAN LEADS",
+      header: "C5:D5",
+      value: "C6:D7",
+      formula: "=COUNTA(Clean_Leads!A2:A)",
+      color: "#16A34A"
+    },
+    {
+      label: "REVIEW NEEDED",
+      header: "E5:F5",
+      value: "E6:F7",
+      formula: "=COUNTA(Review_Needed!A2:A)",
+      color: "#D97706"
+    },
+    {
+      label: "CLEAN LEAD RATE",
+      header: "G5:H5",
+      value: "G6:H7",
+      formula: "=IFERROR(C6/(C6+E6),0)",
+      color: "#0891B2"
+    }
+  ];
+
+  cards.forEach(card => {
+    sheet.getRange(card.header).merge()
+      .setValue(card.label)
+      .setBackground(card.color)
+      .setFontColor("white")
+      .setFontWeight("bold")
+      .setHorizontalAlignment("center");
+
+    sheet.getRange(card.value).merge()
+      .setFormula(card.formula)
+      .setBackground("white")
+      .setFontColor(card.color)
+      .setFontSize(28)
+      .setFontWeight("bold")
+      .setHorizontalAlignment("center")
+      .setVerticalAlignment("middle");
+  });
+
+  sheet.getRange("G6").setNumberFormat("0.0%");
+
+  // Lead distribution table
+  sheet.getRange("A10:B12").setValues([
+    ["Lead Status", "Count"],
+    ["Clean Leads", "=COUNTA(Clean_Leads!A2:A)"],
+    ["Review Needed", "=COUNTA(Review_Needed!A2:A)"]
+  ]);
+
+  // Partnership categories table
+  sheet.getRange("A16:B19").setValues([
+    ["Lead Category", "Count"],
+    ["Workshop Sponsor",
+      '=COUNTIF(Clean_Leads!M2:M,"Workshop_Sponsor")'],
+    ["Workflow Audit",
+      '=COUNTIF(Clean_Leads!M2:M,"Workflow_Audit")'],
+    ["Partner Referral",
+      '=COUNTIF(Clean_Leads!M2:M,"Partner_Referral")']
+  ]);
+
+  // Latest execution details
+  sheet.getRange("A23:B29").setValues([
+    ["Execution Metrics", "Value"],
+    ["Total Run Entries", "=COUNTA(Run_Logs!A2:A)"],
+    ["Successful Runs", '=COUNTIF(Run_Logs!D2:D,"SUCCESS")'],
+    ["Average Clean Score", "=IFERROR(ROUND(AVERAGE(Clean_Leads!L2:L),1),0)"],
+    ["Latest Status",
+      '=IF(COUNTA(Run_Logs!A2:A)=0,"NOT RUN",INDEX(Run_Logs!D:D,COUNTA(Run_Logs!A:A)))'],
+    ["Latest Duration (Sec)",
+      '=IF(COUNTA(Run_Logs!A2:A)=0,0,INDEX(Run_Logs!J:J,COUNTA(Run_Logs!A:A))/1000)'],
+    ["Latest Mode",
+      '=IF(COUNTA(Run_Logs!A2:A)=0,"NOT RUN",INDEX(Run_Logs!C:C,COUNTA(Run_Logs!A:A)))']
+  ]);
+
+  // Style summary tables
+  ["A10:B10", "A16:B16", "A23:B23"].forEach(range => {
+    sheet.getRange(range)
+      .setBackground("#17365D")
+      .setFontColor("white")
+      .setFontWeight("bold");
+  });
+
+  ["A11:B12", "A17:B19", "A24:B29"].forEach(range => {
+    sheet.getRange(range)
+      .setBackground("#FFFFFF")
+      .setBorder(true, true, true, true, true, true);
+  });
+
+  sheet.getRange("A10:B29").setWrap(true);
+  sheet.getRange("B28").setNumberFormat("0.000");
+
+  // Lead distribution doughnut chart
+  const pieChart = sheet.newChart()
+    .setChartType(Charts.ChartType.PIE)
+    .addRange(sheet.getRange("A10:B12"))
+    .setNumHeaders(1)
+    .setPosition(10, 4, 0, 0)
+    .setOption("title", "Lead Distribution")
+    .setOption("pieHole", 0.55)
+    .setOption("colors", ["#16A34A", "#D97706"])
+    .setOption("width", 550)
+    .setOption("height", 300)
+    .build();
+
+  sheet.insertChart(pieChart);
+
+  // Partnership category bar chart
+  const barChart = sheet.newChart()
+    .setChartType(Charts.ChartType.BAR)
+    .addRange(sheet.getRange("A16:B19"))
+    .setNumHeaders(1)
+    .setPosition(23, 4, 0, 0)
+    .setOption("title", "Business Partnership Categories")
+    .setOption("colors", ["#2563EB"])
+    .setOption("legend", {position: "none"})
+    .setOption("width", 550)
+    .setOption("height", 300)
+    .build();
+
+  sheet.insertChart(barChart);
+
+  sheet.setFrozenRows(3);
+  sheet.activate();
+
+  SpreadsheetApp.flush();
+
+  ss.toast("Automated dashboard created!", "Success", 5);
+}
+
+function createHowToRun() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  let sheet = ss.getSheetByName("How_To_Run");
+
+  if (!sheet) {
+    sheet = ss.insertSheet("How_To_Run");
+  }
+
+  sheet.getRange("A1:B30").breakApart().clear();
+  sheet.setHiddenGridlines(true);
+
+  // Project documentation
+  const data = [
+    ["Section", "Description"],
+
+    ["Project", "B2B Lead Enrichment & Automated Verification Funnel"],
+
+    ["Task ID", "TSK-DCF9295F"],
+
+    ["Developer", "Ganduri Manikanta"],
+
+    ["Technology", "Google Sheets, Google Apps Script and JavaScript"],
+
+    ["Objective", "Automate business lead cleaning, deduplication, scoring and verification routing."],
+
+    ["Step 1", "Open this spreadsheet. If you have viewer access, select File > Make a copy."],
+
+    ["Step 2", "Open Extensions > Apps Script and ensure the workflow code is available."],
+
+    ["Step 3", "Select runTestPipeline from the function dropdown and click Run. Review and authorize the permissions if requested."],
+
+    ["Step 4", "Check Clean_Leads, Review_Needed, Run_Logs and Dashboard."],
+
+    ["Expected Output", "18 synthetic records: 9 clean leads and 9 review records, using the original sample dataset."],
+
+    ["Data Cleaning", "Removes extra spaces, standardizes company names, validates email syntax and extracts business domains."],
+
+    ["Deduplication", "Checks lead IDs, normalized emails and domain + company keys against master and incoming records."],
+
+    ["Scoring Logic", "Organization type: 30, Team size: 25, Automation readiness: 30, Workflow signal: 15."],
+
+    ["Lead Categories", "Workshop_Sponsor, Workflow_Audit and Partner_Referral."],
+
+    ["Quota Strategy", "Local limits of 20 runs and 50 external request attempts per UTC day."],
+
+    ["Error Handling", "Try/catch, exponential backoff, LockService and persisted quota counters."],
+
+    ["Verification", "Offline mode validates data locally. External domain verification requires an approved API configuration."],
+
+    ["Privacy", "Uses synthetic data and keeps private partner touchpoints separate from public certificate schemas."],
+
+    ["Dashboard", "Automatically updates counts, scores, charts and execution information from the workflow tabs."],
+
+    ["Testing", "Run runLogicTests to check 20 internal assertions. Run the pipeline twice to confirm output records do not duplicate."],
+
+    ["Limitations", "Email syntax checks do not prove mailbox ownership. Domain extraction uses a limited suffix list. No real certificates are issued."]
+  ];
+
+  // Title
+  sheet.getRange("A1:B2").merge()
+    .setValue("3SVK | PROJECT DOCUMENTATION")
+    .setBackground("#17365D")
+    .setFontColor("#FFFFFF")
+    .setFontSize(20)
+    .setFontWeight("bold")
+    .setHorizontalAlignment("center")
+    .setVerticalAlignment("middle");
+
+  // Insert documentation
+  sheet.getRange(3, 1, data.length, 2)
+    .setValues(data)
+    .setFontFamily("Arial")
+    .setFontSize(11)
+    .setWrap(true)
+    .setVerticalAlignment("middle");
+
+  // Table header
+  sheet.getRange("A3:B3")
+    .setBackground("#17365D")
+    .setFontColor("#FFFFFF")
+    .setFontWeight("bold");
+
+  // Section labels
+  sheet.getRange(4, 1, data.length - 1, 1)
+    .setBackground("#E8EFF7")
+    .setFontWeight("bold")
+    .setFontColor("#17365D");
+
+  // Set column widths
+  sheet.setColumnWidth(1, 220);
+  sheet.setColumnWidth(2, 700);
+
+  // Adjust row heights and borders
+  sheet.autoResizeRows(3, data.length);
+
+  sheet.getRange(3, 1, data.length, 2)
+    .setBorder(true, true, true, true, true, true,
+      "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+
+  sheet.setFrozenRows(3);
+  sheet.activate();
+
+  ss.toast("Project documentation created!", "Success", 5);
+}
+
