@@ -1,0 +1,21 @@
+✔ 20 internal pure-logic assertions (14.473625ms)
+✔ demo creates tabs, routes 18 rows, rerun replaces snapshots and appends logs (27.209009ms)
+✔ empty source snapshot clears stale output without re-seeding configured run (4.85059ms)
+✔ run cap logs skipped run and does not overwrite existing output (3.777812ms)
+✔ busy lock returns without mutation (1.628557ms)
+✔ 429/503 retry with backoff, count every attempt, then defer at cap (5.126933ms)
+✔ permanent HTTP 401 never retries; malformed payload safely deferred (5.044018ms)
+✔ Retry-After above local wait bound defers (3.103681ms)
+✔ input formulas and malformed master fail safely; existing snapshot retained (3.886511ms)
+✔ daily counters reset for new UTC day (2.495532ms)
+✔ invalid URL and schema fail closed (4.30265ms)
+✔ repeated domain is fetched only once even for distinct companies (1.686747ms)
+✔ time budget, transport failures and provider result handling (4.827388ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 242.004983
